@@ -1,0 +1,21 @@
+# Ignore build artifacts
+CPU1_LAUNCHXL_FLASH/
+CPU1_RAM/
+Debug/
+Release/
+
+# Ignore index and cache files
+.clangd/
+.cache/
+
+# Ignore specific temporary file types
+*.obj
+*.out
+*.map
+*.d
+*.idx
+*.opt
+*.genlibs
+
+# Ignore local settings
+.settings/
