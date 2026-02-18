@@ -9,16 +9,19 @@
 //for the pwm scheduler
 // with clock divider is 128
 #define ZC_PERIOD       7813U    // 10 ms  calculation (100MHz*10msec)/128
-#define FIRE_DELAY      6250U    // 8 ms
-#define FIRE_WIDTH      782U     // 1 ms
+    
 
 
 #define PWM_PERIOD 10000 //20khz
+
 volatile uint16_t currentDuty = 5000; //volatile is used since it is modified in interrupt , 75% duty cycle
+volatile uint32_t FIRE_DELAY = 6250; // 8 ms  calculation (100MHz*8msec)/128 clk divider 
+volatile uint32_t FIRE_WIDTH = 782; //1ms
 
 
 //for tripping logic
 volatile uint16_t schedState = 0;
+//const float ADC_SCALE = 325.0f / 4096.0f;
 
 
 //flags used
@@ -78,13 +81,30 @@ void main(void)
    
     char buffer2[100];
     // RMS Calculation Variables
-    uint16_t sin_rms_adc = 0;
+    uint16_t adc = 0;
 
 
     while(1)
     {
-        readADC(&sin_rms_adc);
-        sprintf(buffer2, "SIN_RMS_ADC: %d \r\n",sin_rms_adc); //  | Sin RMS: %d\r\n, (int)final_rms
+
+        readADC(&adc);
+        // 1. Calculate raw value
+        uint32_t raw_calc = ((uint32_t)adc * 6250) / 4096;
+       
+        // 2. Apply Clamping (The "Floor" and "Ceiling")
+        if (raw_calc < 400)
+        {
+            FIRE_DELAY = 400;
+        }
+        else
+        {
+            FIRE_DELAY = raw_calc;
+        }
+
+        EPWM_setCounterCompareValue(EPWM4_BASE, EPWM_COUNTER_COMPARE_A, FIRE_DELAY);
+        EPWM_setCounterCompareValue(EPWM4_BASE, EPWM_COUNTER_COMPARE_B, FIRE_DELAY + FIRE_WIDTH);
+
+        sprintf(buffer2, "ADC: %d \r\n",adc); //  | Sin RMS: %d\r\n, (int)final_rms
         sendSCIText(buffer2);
     }
 }
@@ -235,9 +255,7 @@ void initepwm_scheduler(void)
     EPWM_setCounterCompareValue(EPWM4_BASE, EPWM_COUNTER_COMPARE_A, FIRE_DELAY);
 
 
-     EPWM_setCounterCompareValue(EPWM4_BASE,
-                                EPWM_COUNTER_COMPARE_B,
-                                FIRE_DELAY + FIRE_WIDTH);
+     EPWM_setCounterCompareValue(EPWM4_BASE, EPWM_COUNTER_COMPARE_B, FIRE_DELAY + FIRE_WIDTH);
 
 
     EPWM_setInterruptSource(EPWM4_BASE,
